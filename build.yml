@@ -1,0 +1,61 @@
+# GitHub Actions 自动编译 Windows EXE
+# 文件名: .github/workflows/build.yml
+# 使用方法:
+#   1. 在你的GitHub仓库根目录创建 .github/workflows/ 文件夹
+#   2. 把此文件放进去
+#   3. 提交代码 → GitHub自动编译 → Release页面下载exe
+
+name: Build Windows EXE
+
+on:
+  push:
+    branches: [ main, master ]
+    tags: [ 'v*' ]
+  workflow_dispatch:  # 允许手动触发
+
+jobs:
+  build:
+    runs-on: windows-latest
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+      
+    - name: Setup MSVC
+      uses: microsoft/setup-msbuild@v2
+      
+    - name: Compile press_curve.cpp
+      shell: cmd
+      run: |
+        call "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat"
+        cl /EHsc /O2 /std:c++17 /W4 /Fe:press_curve.exe press_curve.cpp /link shell32.lib ole32.lib
+        
+    - name: Upload artifact
+      uses: actions/upload-artifact@v4
+      with:
+        name: press_curve_windows
+        path: |
+          press_curve.exe
+          README.md
+          
+    - name: Create Release
+      if: startsWith(github.ref, 'refs/tags/')
+      uses: softprops/action-gh-release@v1
+      with:
+        files: |
+          press_curve.exe
+          README.md
+        body: |
+          压机曲线分析工具 (C++极速版)
+          
+          ## 使用方法
+          1. 下载 `press_curve.exe`
+          2. 双击运行 → 选择CSV文件 → 自动分析 → 自动打开浏览器
+          
+          ## 命令行参数
+          ```
+          press_curve.exe -s 60 -p 37 *.csv
+          press_curve.exe -s 60 -p 37 -t 1500 *.csv
+          ```
+      env:
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
